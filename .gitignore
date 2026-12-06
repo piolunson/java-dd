@@ -1,0 +1,11 @@
+# fetched / generated at build time
+engine/
+deps/
+build/
+app/assets/transformers.txt
+app/res/mipmap-xxhdpi/
+
+# build products
+*.apk
+*.idsig
+keystore/
