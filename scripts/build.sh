@@ -26,8 +26,8 @@ for tool in zip unzip patch keytool; do
 done
 
 echo "[0/7] fetching engine source and dependencies"
-"$ROOT/scripts/fetch-engine.sh"
-"$ROOT/scripts/fetch-deps.sh"
+bash "$ROOT/scripts/fetch-engine.sh"
+bash "$ROOT/scripts/fetch-deps.sh"
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD"/{classes-engine,classes-app,gen,res,dex} "$(dirname "$KEYSTORE")"
@@ -40,7 +40,7 @@ if [ ! -f "$ROOT/app/res/mipmap-xxhdpi/ic_launcher.png" ]; then
 fi
 
 # assets/transformers.txt is derived from the engine sources.
-"$ROOT/scripts/gen-catalog.sh"
+bash "$ROOT/scripts/gen-catalog.sh"
 
 JARS=()
 while IFS= read -r jar; do JARS+=("$jar"); done < <(find "$DEPS" -name '*.jar' ! -name 'javavm.jar' | sort)

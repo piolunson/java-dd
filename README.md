@@ -60,7 +60,7 @@ plus `zip`, `unzip` and `patch`.
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar
 export BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
-scripts/build.sh
+bash scripts/build.sh
 ```
 
 The script downloads the upstream engine at the pinned commit, applies
