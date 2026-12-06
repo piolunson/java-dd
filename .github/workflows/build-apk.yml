@@ -2,11 +2,15 @@ name: Build APK
 
 on:
   release:
-    types: [created]
+    types: [created, published]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: apk-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
