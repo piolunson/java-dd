@@ -1,0 +1,137 @@
+diff -ruN old/src/main/java/com/javadeobfuscator/deobfuscator/executor/defined/ReflectiveProvider.java new/src/main/java/com/javadeobfuscator/deobfuscator/executor/defined/ReflectiveProvider.java
+--- old/src/main/java/com/javadeobfuscator/deobfuscator/executor/defined/ReflectiveProvider.java
++++ new/src/main/java/com/javadeobfuscator/deobfuscator/executor/defined/ReflectiveProvider.java
+@@ -23,7 +23,6 @@
+ import org.objectweb.asm.Type;
+ import com.javadeobfuscator.deobfuscator.utils.Utils;
+ import org.objectweb.asm.tree.ClassNode;
+-import sun.invoke.util.BytecodeDescriptor;
+ 
+ import java.lang.reflect.Constructor;
+ import java.lang.reflect.Field;
+@@ -46,6 +45,46 @@
+         this.dictionary = dictionary;
+     }
+ 
++    /**
++     * Android port: replaces {@code sun.invoke.util.BytecodeDescriptor.parseMethod}, which is not
++     * available on Android. Argument types are followed by the return type, matching that method.
++     */
++    private static List<Class<?>> parseMethodDescriptor(String methodDesc) throws ClassNotFoundException {
++        List<Class<?>> types = new ArrayList<>();
++        for (Type argument : Type.getArgumentTypes(methodDesc)) {
++            types.add(classForType(argument));
++        }
++        types.add(classForType(Type.getReturnType(methodDesc)));
++        return types;
++    }
++
++    private static Class<?> classForType(Type type) throws ClassNotFoundException {
++        switch (type.getSort()) {
++            case Type.VOID:
++                return void.class;
++            case Type.BOOLEAN:
++                return boolean.class;
++            case Type.CHAR:
++                return char.class;
++            case Type.BYTE:
++                return byte.class;
++            case Type.SHORT:
++                return short.class;
++            case Type.INT:
++                return int.class;
++            case Type.FLOAT:
++                return float.class;
++            case Type.LONG:
++                return long.class;
++            case Type.DOUBLE:
++                return double.class;
++            case Type.ARRAY:
++                return Class.forName(type.getDescriptor().replace('/', '.'));
++            default:
++                return Class.forName(type.getClassName());
++        }
++    }
++
+     @Override
+     public Object invokeMethod(String className, String methodName, String methodDesc, JavaValue targetObject, List<JavaValue> args, Context context) {
+         if (!dictionary.containsKey(className)) {
+@@ -55,7 +94,7 @@
+         Class<?>[] clazzes;
+         try {
+             targetClass = Class.forName(className.replace("/", "."));
+-            List<Class<?>> l = BytecodeDescriptor.parseMethod(methodDesc, ClassLoader.getSystemClassLoader());
++            List<Class<?>> l = parseMethodDescriptor(methodDesc);
+             l.remove(l.size() - 1);
+             clazzes = l.toArray(new Class<?>[0]);
+         } catch (Throwable e) {
+diff -ruN old/src/main/java/com/javadeobfuscator/deobfuscator/utils/Utils.java new/src/main/java/com/javadeobfuscator/deobfuscator/utils/Utils.java
+--- old/src/main/java/com/javadeobfuscator/deobfuscator/utils/Utils.java
++++ new/src/main/java/com/javadeobfuscator/deobfuscator/utils/Utils.java
+@@ -42,7 +42,9 @@
+ import org.objectweb.asm.util.Printer;
+ import org.objectweb.asm.util.Textifier;
+ import org.objectweb.asm.util.TraceMethodVisitor;
+-import sun.misc.Unsafe;
++
++import java.lang.reflect.Field;
++import java.lang.reflect.Method;
+ 
+ import static org.objectweb.asm.Opcodes.*;
+ 
+@@ -247,10 +249,16 @@
+         return false;
+     }
+ 
+-    public static Unsafe getUnsafe() {
++    /**
++     * Android port: {@code sun.misc.Unsafe} is not part of the public Android API,
++     * so it is looked up reflectively instead of being imported directly.
++     *
++     * @return the Unsafe singleton, or {@code null} when the platform does not expose it
++     */
++    public static Object getUnsafe() {
+         try {
+             initializeUnsafe();
+-        } catch (Exception e) {
++        } catch (Throwable e) {
+             e.printStackTrace();
+         }
+         return unsafe;
+@@ -258,20 +266,29 @@
+ 
+     public static <T> T allocateInstance(Class<T> t) {
+         try {
+-            return (T) getUnsafe().allocateInstance(t);
+-        } catch (InstantiationException e) {
++            if (unsafe == null) {
++                initializeUnsafe();
++            }
++            if (unsafe == null) {
++                return null;
++            }
++            return (T) ALLOCATE_INSTANCE.invoke(unsafe, t);
++        } catch (Throwable e) {
+             e.printStackTrace();
+         }
+         return null;
+     }
+ 
+-    private static Unsafe unsafe;
++    private static Object unsafe;
++    private static Method ALLOCATE_INSTANCE;
+ 
+-    private static void initializeUnsafe() throws NoSuchMethodException, IllegalAccessException, InvocationTargetException, InstantiationException {
++    private static void initializeUnsafe() throws Exception {
+         if (unsafe == null) {
+-            Constructor<Unsafe> ctor = Unsafe.class.getDeclaredConstructor();
+-            ctor.setAccessible(true);
+-            unsafe = ctor.newInstance();
++            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
++            Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
++            theUnsafe.setAccessible(true);
++            unsafe = theUnsafe.get(null);
++            ALLOCATE_INSTANCE = unsafeClass.getMethod("allocateInstance", Class.class);
+         }
+     }
+ 
